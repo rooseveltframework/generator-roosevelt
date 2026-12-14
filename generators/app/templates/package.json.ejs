@@ -2,9 +2,14 @@
   "name": "<%= appName %>",
   "description": "",
   "version": "0.1.0",
+  "private": true,
   "author": "",
   "license": "",
   "homepage": "",
+  "repository": {
+    "type": "git",
+    "url": "https://somewhere.url/user/repo.git"
+  },
   "main": "<% if (staticSiteMode) { %>test-server.js<% } else { %>app.js<% } %>",
   "engines": {
     "node": ">=22.20.0"
@@ -13,7 +18,7 @@
   "devDependencies": {
     <%- spaDevDependencies %>
     "standard": "~17.1.0",
-    "stylelint": "~18.1.0",
+    "stylelint": "~18.2.0",
     <%- stylelintPostCssModule -%>
     <%- stylelintConfigModule %>
   },
@@ -21,11 +26,6 @@
     "ignore": [
       "public/"
     ]
-  },
-  "private": true,
-  "repository": {
-    "type": "git",
-    "url": "https://somewhere.url/user/repo.git"
   },
   "scripts": {
     <% if (staticSiteMode) { %>

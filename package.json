@@ -1,6 +1,7 @@
 {
   "name": "generator-roosevelt",
   "description": "🏭🧸 Command line application for creating Roosevelt apps.",
+  "version": "0.34.4",
   "author": "Roosevelt Framework Team <rooseveltframework@gmail.com>",
   "contributors": [
     {
@@ -8,32 +9,13 @@
       "url": "https://github.com/rooseveltframework/generator-roosevelt/graphs/contributors"
     }
   ],
-  "version": "0.34.3",
-  "files": [
-    "generators"
-  ],
-  "homepage": "https://rooseveltframework.org",
   "license": "CC-BY-4.0",
-  "main": "generators/app/index.js",
-  "engines": {
-    "node": ">=22.20.0"
-  },
-  "dependencies": {
-    "yeoman-generator": "10.3.1"
-  },
-  "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "c8": "12.0.0",
-    "express": "5.3.0",
-    "roosevelt": "0.34.7",
-    "standard": "17.1.2",
-    "yeoman-environment": "8.9.0",
-    "yeoman-test": "11.8.2"
-  },
+  "homepage": "https://rooseveltframework.org",
   "repository": {
     "type": "git",
-    "url": "git://github.com/rooseveltframework/generator-roosevelt.git"
+    "url": "git+https://github.com/rooseveltframework/generator-roosevelt.git"
   },
+  "funding": "https://www.paypal.com/donate/?hosted_button_id=2L2X8GRXZCGJ6",
   "keywords": [
     "roosevelt.js",
     "teddy.js",
@@ -41,21 +23,40 @@
     "roosevelt",
     "teddy",
     "mvc",
-    "yeoman-generator"
+    "yeoman-generator",
+    "generator",
+    "scaffolding",
+    "app generator",
+    "express"
   ],
-  "preferGlobal": true,
-  "_from": "generator-roosevelt@*",
-  "gitHead": "",
+  "main": "generators/app/index.js",
+  "files": [
+    "generators"
+  ],
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "dependencies": {
+    "yeoman-generator": "10.6.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "c8": "12.0.0",
+    "express": "5.3.0",
+    "roosevelt": "0.34.9",
+    "standard": "17.1.2",
+    "yeoman-environment": "8.10.1",
+    "yeoman-test": "11.8.4"
+  },
   "scripts": {
     "d": "node run-generator.js",
     "dev": "node run-generator.js",
     "development": "node run-generator.js",
     "lint": "standard",
-    "update-generated-deps": "node update-generated-deps.js",
-    "coverage": "c8 --reporter=text --reporter=lcov node --test \"test/unit/*.js\"",
+    "test": "npm run test-unit && npm run test-e2e",
     "test-unit": "node --test \"test/unit/*.js\"",
     "test-e2e": "playwright test",
-    "test": "npm run test-unit && npm run test-e2e"
-  },
-  "funding": "https://www.paypal.com/donate/?hosted_button_id=2L2X8GRXZCGJ6"
+    "coverage": "c8 --reporter=text --reporter=lcov node --test \"test/unit/*.js\"",
+    "update-generated-deps": "node update-generated-deps.js"
+  }
 }

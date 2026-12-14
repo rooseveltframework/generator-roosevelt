@@ -5,6 +5,7 @@ const helper = {
   },
 
   validatePortNumber: (input) => {
+    input = String(input) // randomPort passes a number, and the checks below compare strings
     if (!/^(?:6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{1,3}|[1-9])$/.test(input)) return 'Invalid port, input a port between 1 and 65535'
     // 5000 is used by macOS monterey
     //
@@ -25,7 +26,17 @@ const helper = {
     return port
   },
 
-  sanitizePackageName: (appName) => appName.replace(/^\.|_/, '').replace(/\s+/g, '-').replace(/(.{1,213})(.*)/, '$1').toLowerCase()
+  // npm package names are lowercase, url-safe, at most 214 characters, and cannot start with a dot or an underscore
+  sanitizePackageName: (appName) => {
+    const name = String(appName)
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9\-._~]/g, '')
+      .replace(/^[._]+/, '')
+      .slice(0, 214)
+    return name || 'roosevelt-app' // a name made only of characters npm refuses would otherwise leave nothing at all
+  }
 }
 
 module.exports = helper
