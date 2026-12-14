@@ -3,11 +3,14 @@ const GeneratorModule = require('yeoman-generator')
 const Generator = GeneratorModule.default
 const helper = require('./promptingHelpers')
 const defaults = require('./templates/defaults.json')
-const cache = {}
 
 module.exports = class extends Generator {
   constructor (args, opts) {
     super(args, opts)
+
+    // kept on the instance rather than the module, so a name given to one run cannot carry over into another run in the same process
+    this.cache = {}
+    const cache = this.cache
 
     // if this is executed like `yo roosevelt --standard-install custom-app-name`, cache that name so it can override appName later
     if (opts.standardInstall && typeof opts.standardInstall === 'string') {
@@ -64,9 +67,9 @@ module.exports = class extends Generator {
   start () {
     if (this.options['standard-install'] || this.options['standard-mpa-install'] || this.options['standard-static-install'] || this.options['standard-spa-install']) {
       this.appName = defaults.appName
-      if (cache.standardMpaInstall) this.appName = cache.standardMpaInstall
-      else if (cache.standardStaticInstall) this.appName = cache.standardStaticInstall
-      else if (cache.standardSpaInstall) this.appName = cache.standardSpaInstall
+      if (this.cache.standardMpaInstall) this.appName = this.cache.standardMpaInstall
+      else if (this.cache.standardStaticInstall) this.appName = this.cache.standardStaticInstall
+      else if (this.cache.standardSpaInstall) this.appName = this.cache.standardSpaInstall
       this.packageName = helper.sanitizePackageName(this.appName)
       return true
     }
@@ -199,7 +202,7 @@ module.exports = class extends Generator {
           type: 'input',
           name: 'customHttpsPort',
           message: 'Custom HTTPS port your app will run on:',
-          default: defaults.https.httpsPort,
+          default: () => String(helper.randomPort()),
           validate: helper.validatePortNumber
         },
         {
@@ -211,10 +214,9 @@ module.exports = class extends Generator {
       ]
     )
       .then((response) => {
-        if (response.httpsPortNumber === 'Random') this.httpsPort = helper.randomPort(this.httpsPort)
-        else if (response.httpsPortNumber === 'Custom') this.httpsPort = response.customHttpsPort
-        else this.httpsPort = response.httpsPortNumber
-        this.rejectUnauthorized = response.rejectUnauthorized
+        // a typed port arrives as a string, but roosevelt's config holds it as a number
+        if (response.httpsPortNumber === 'Custom') this.httpsPort = Number(response.customHttpsPort)
+        else this.httpsPort = helper.randomPort()
         this.secretsPath = response.secretsPath
       })
   }
@@ -341,7 +343,8 @@ module.exports = class extends Generator {
     else if (standardInstall || this.createDir) destination = standardInstall || this.dirname
     this.destinationRoot(destination)
 
-    this.dependencies = defaults.dependencies
+    // a copy, because the assigns below add to it and defaults is shared by every run in the process
+    this.dependencies = { ...defaults.dependencies }
 
     this.httpsPort = this.httpsPort || defaults.httpsPort
     if (this.httpsPort === 'Random') this.httpsPort = helper.randomPort()
@@ -847,8 +850,8 @@ module.exports = class extends Generator {
     const pkg = JSON.parse(fs.readFileSync(this.destinationPath('package.json'), 'utf8'))
     pkg.dependencies = sortObjectKeys(pkg.dependencies)
     pkg.devDependencies = sortObjectKeys(pkg.devDependencies)
-    fs.writeFileSync(this.destinationPath('package.json'), JSON.stringify(pkg, {}, 2))
-    fs.writeFileSync(this.destinationPath('.stylelintrc.json'), JSON.stringify(JSON.parse(fs.readFileSync(this.destinationPath('.stylelintrc.json'), 'utf8')), {}, 2))
+    fs.writeFileSync(this.destinationPath('package.json'), JSON.stringify(pkg, null, 2) + '\n')
+    fs.writeFileSync(this.destinationPath('.stylelintrc.json'), JSON.stringify(JSON.parse(fs.readFileSync(this.destinationPath('.stylelintrc.json'), 'utf8')), null, 2) + '\n')
 
     // print closing message
     ;(async () => {

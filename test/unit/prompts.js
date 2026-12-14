@@ -8,6 +8,7 @@ const assert = require('assert')
 const fs = require('fs')
 const standard = require('standard').default
 const { ref } = require('roosevelt/config')
+const helper = require('../../generators/app/promptingHelpers')
 
 // the roosevelt config is a javascript module as of roosevelt 0.32.0, so it is evaluated rather than read as json
 //
@@ -93,6 +94,46 @@ describe('Generator Prompts', async function () {
           port: 1234
         }
       })
+    })
+
+    it('should write a typed custom port as a number', async function () {
+      const runner = await helpers
+        .create(path.join(__dirname, '../../generators/app'))
+        .withAnswers({
+          configMode: 'Custom app',
+          customAppVariant: 'MPA — multi-page app (recommended for most apps)',
+          httpsPortNumber: 'Custom',
+          customHttpsPort: '4321' // the input prompt hands back what was typed as a string
+        })
+        .run()
+
+      // this fun line ensures that the runner context is looking at the folder the app got generated in
+      runner.cwd += '/my-roosevelt-sample-app'
+
+      assert.strictEqual(readRooseveltConfig(runner).https.port, 4321)
+    })
+
+    it('should offer a usable default for a custom port', async function () {
+      let offered
+      const runner = await helpers
+        .create(path.join(__dirname, '../../generators/app'))
+        .withAnswers({
+          configMode: 'Custom app',
+          customAppVariant: 'MPA — multi-page app (recommended for most apps)',
+          httpsPortNumber: 'Custom'
+        }, {
+          callback: (answer, { question }) => {
+            if (question.name === 'customHttpsPort') offered = answer
+            return answer
+          }
+        })
+        .run()
+
+      // this fun line ensures that the runner context is looking at the folder the app got generated in
+      runner.cwd += '/my-roosevelt-sample-app'
+
+      assert.strictEqual(helper.validatePortNumber(offered), true)
+      assert.strictEqual(readRooseveltConfig(runner).https.port, Number(offered))
     })
 
     it('should set the HTTPS Port to a random port', async function () {
@@ -516,6 +557,57 @@ describe('Generator Prompts', async function () {
         const source = fs.readFileSync(path.join(runner.cwd, 'roosevelt.config.js'), 'utf8')
         const [result] = await standard.lintText(source, { filename: 'roosevelt.config.js' })
         assert.deepStrictEqual(result.messages.map(message => `${message.line}:${message.column} ${message.message} (${message.ruleId})`), [])
+      })
+    }
+  })
+
+  // the generator is run many times in one process by this very suite, so nothing one run chooses may carry over into the next
+  describe('Repeated runs in one process', function () {
+    const generatorPath = path.join(__dirname, '../../generators/app')
+    const readPackage = dir => JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
+
+    it('should not carry one run\'s dependencies into the next', async function () {
+      await helpers.create(generatorPath).withAnswers({
+        configMode: 'Custom app',
+        customAppVariant: 'MPA — multi-page app (recommended for most apps)',
+        cssCompiler: 'Less',
+        jsBundler: 'rollup'
+      }).run()
+      const runner = await helpers.create(generatorPath).withAnswers({
+        configMode: 'Custom app',
+        customAppVariant: 'MPA — multi-page app (recommended for most apps)',
+        cssCompiler: 'Stylus',
+        jsBundler: 'webpack'
+      }).run()
+
+      const dependencies = readPackage(path.join(runner.cwd, 'my-roosevelt-sample-app')).dependencies
+      assert.ok(dependencies.stylus && dependencies.webpack)
+      assert.strictEqual(dependencies.less, undefined)
+      assert.strictEqual(dependencies.rollup, undefined)
+    })
+
+    it('should not carry one run\'s app name into the next', async function () {
+      await helpers.create(generatorPath).withOptions({ 'standard-static-install': 'first-app' }).run()
+      const runner = await helpers.create(generatorPath).withOptions({ 'standard-spa-install': 'second-app' }).run()
+
+      assert.strictEqual(readPackage(path.join(runner.cwd, 'second-app')).name, 'second-app')
+    })
+  })
+
+  // the same field order as every other roosevelt app's package.json, so a generated app reads like the rest of them
+  describe('package.json field order', function () {
+    const order = ['name', 'description', 'version', 'private', 'author', 'license', 'homepage', 'repository', 'main', 'engines', 'dependencies', 'devDependencies', 'standard', 'scripts']
+
+    for (const variant of ['standard-mpa-install', 'standard-static-install', 'standard-spa-install']) {
+      it(`should order the fields of a ${variant} app's package.json the usual way`, async function () {
+        const runner = await helpers
+          .create(path.join(__dirname, '../../generators/app'))
+          .withOptions({ [variant]: 'ordered-app' })
+          .run()
+
+        const source = fs.readFileSync(path.join(runner.cwd, 'ordered-app', 'package.json'), 'utf8')
+        assert.deepStrictEqual(Object.keys(JSON.parse(source)), order)
+        assert.ok(source.endsWith('}\n'), 'package.json should end with a newline')
       })
     }
   })
