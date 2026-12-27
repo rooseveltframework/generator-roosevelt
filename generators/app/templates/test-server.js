@@ -1,6 +1,6 @@
-// this file starts a development server that rebuilds the site as you edit it
-
-// pass Roosevelt's `--build` flag to write the site out without serving it, which is what `npm run build` and `npm run build-dev` do in development mode Roosevelt rebuilds the pages you edit and reloads the browser itself
+// builds and serves the site. in development mode, Roosevelt also rebuilds the pages you edit and reloads the browser
+//
+// pass `--build` to build the site without serving it
 ;(async () => {
   await require('roosevelt')({
     onBeforeMiddleware: (app) => {

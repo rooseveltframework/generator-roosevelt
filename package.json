@@ -1,7 +1,7 @@
 {
   "name": "generator-roosevelt",
   "description": "🏭🧸 Command line application for creating Roosevelt apps.",
-  "version": "0.34.4",
+  "version": "0.34.5",
   "author": "Roosevelt Framework Team <rooseveltframework@gmail.com>",
   "contributors": [
     {
@@ -40,12 +40,12 @@
     "yeoman-generator": "10.6.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "c8": "12.0.0",
     "express": "5.3.0",
-    "roosevelt": "0.34.9",
+    "roosevelt": "0.34.11",
     "standard": "17.1.2",
-    "yeoman-environment": "8.10.1",
+    "yeoman-environment": "8.12.0",
     "yeoman-test": "11.8.4"
   },
   "scripts": {

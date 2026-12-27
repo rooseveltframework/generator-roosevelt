@@ -1,7 +1,10 @@
 {
-  <%- stylelintSyntax %>
   "extends": <%- JSON.stringify(stylelintConfigName) %>,
   "rules": {
+    <%# this rule takes the names of view transitions for unknown tags -%>
+    <% if (cssExt === 'styl') { -%>
+    "stylus/selector-type-no-unknown": null,
+    <% } -%>
     "selector-id-pattern": null,
     "selector-class-pattern": null,
     "property-no-vendor-prefix": null,

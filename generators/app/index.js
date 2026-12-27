@@ -1,80 +1,63 @@
 const fs = require('fs')
+const path = require('path')
 const GeneratorModule = require('yeoman-generator')
 const Generator = GeneratorModule.default
 const helper = require('./promptingHelpers')
 const defaults = require('./templates/defaults.json')
 
+// options that skip the prompts. each one can take a name for the app, e.g. `yo roosevelt --standard-install my-app`
+const standardInstalls = ['standard-install', 'standard-mpa-install', 'standard-static-install', 'standard-spa-install']
+
 module.exports = class extends Generator {
   constructor (args, opts) {
     super(args, opts)
-
-    // kept on the instance rather than the module, so a name given to one run cannot carry over into another run in the same process
-    this.cache = {}
-    const cache = this.cache
-
-    // if this is executed like `yo roosevelt --standard-install custom-app-name`, cache that name so it can override appName later
-    if (opts.standardInstall && typeof opts.standardInstall === 'string') {
-      cache.standardInstall = opts.standardInstall
-      cache.standardMpaInstall = opts.standardInstall
-    }
-    if (opts.standardMpaInstall && typeof opts.standardMpaInstall === 'string') {
-      cache.standardInstall = opts.standardMpaInstall
-      cache.standardMpaInstall = opts.standardMpaInstall
-    }
-    if (opts.standardStaticInstall && typeof opts.standardStaticInstall === 'string') cache.standardStaticInstall = opts.standardStaticInstall
-    if (opts.standardSpaInstall && typeof opts.standardSpaInstall === 'string') cache.standardSpaInstall = opts.standardSpaInstall
-
-    if (args[0] === '--standard-install' || args[0] === '--standard-mpa-install') {
-      cache.standardInstall = args[1] // if mkroosevelt is being used, type of installation in args[0] and the project name will be in args[1]
-      cache.standardMpaInstall = args[1] // if mkroosevelt is being used, type of installation in args[0] and the project name will be in args[1]
-    }
-    if (args[0] === '--standard-static-install') cache.standardStaticInstall = args[1] // if mkroosevelt is being used, type of installation in args[0] and the project name will be in args[1]
-    if (args[0] === '--standard-spa-install') cache.standardSpaInstall = args[1] // if mkroosevelt is being used, type of installation in args[0] and the project name will be in args[1]
 
     this.option('standard-install', {
       alias: 's',
       type: String,
       required: false,
-      desc: 'Skips all prompts and creates a Roosevelt app with all defaults.'
+      description: 'Skips all prompts and creates a Roosevelt app with all defaults.'
     })
 
     this.option('standard-mpa-install', {
       type: String,
       required: false,
-      desc: 'Skips all prompts and creates a Roosevelt multi-page app with all defaults.'
+      description: 'Skips all prompts and creates a Roosevelt multi-page app with all defaults.'
     })
 
     this.option('standard-static-install', {
       type: String,
       required: false,
-      desc: 'Skips all prompts and creates a Roosevelt static site generator with all defaults.'
+      description: 'Skips all prompts and creates a Roosevelt static site generator with all defaults.'
     })
 
     this.option('standard-spa-install', {
       type: String,
       required: false,
-      desc: 'Skips all prompts and creates a Roosevelt single page app with all defaults.'
+      description: 'Skips all prompts and creates a Roosevelt single page app with all defaults.'
     })
 
     this.option('skip-closing-message', {
       type: Boolean,
       required: false,
       default: false,
-      desc: 'Skips the closing message when app generation is complete.'
+      description: 'Skips the closing message when app generation is complete.'
     })
   }
 
   start () {
-    if (this.options['standard-install'] || this.options['standard-mpa-install'] || this.options['standard-static-install'] || this.options['standard-spa-install']) {
-      this.appName = defaults.appName
-      if (this.cache.standardMpaInstall) this.appName = this.cache.standardMpaInstall
-      else if (this.cache.standardStaticInstall) this.appName = this.cache.standardStaticInstall
-      else if (this.cache.standardSpaInstall) this.appName = this.cache.standardSpaInstall
+    this.standardInstall = standardInstalls.find(option => this.options[option] !== undefined)
+    if (this.standardInstall) {
+      // an option with no name is 'true' or an empty string, depending on how the generator is run
+      const givenName = this.options[this.standardInstall]
+      const isNamed = givenName !== '' && givenName !== 'true'
+      this.appName = isNamed ? givenName : defaults.appName
       this.packageName = helper.sanitizePackageName(this.appName)
+      this.dirname = isNamed ? givenName : this.packageName
       return true
     }
 
-    if (!process.env.SILENT_MODE) console.log(`  🧸 Roosevelt app generator (version ${require('../../package').version}${fs.existsSync(require('path').resolve(__dirname, '../../.gitignore')) ? ' [development mode]' : ''})\n`)
+    if (!process.env.SILENT_MODE) console.log(`  🧸 Roosevelt app generator (version ${require('../../package').version}${fs.existsSync(path.resolve(__dirname, '../../.gitignore')) ? ' [development mode]' : ''})\n`)
 
     return this.prompt(
       [
@@ -118,7 +101,7 @@ module.exports = class extends Generator {
   }
 
   chooseAppVariant () {
-    if (this.options['standard-install'] || this.options['standard-mpa-install'] || this.options['standard-static-install'] || this.options['standard-spa-install']) return true
+    if (this.standardInstall) return true
 
     return this.prompt(
       [
@@ -141,7 +124,7 @@ module.exports = class extends Generator {
   }
 
   setStaticSiteModeIfSelected () {
-    if (this.options['standard-static-install']) {
+    if (this.standardInstall === 'standard-static-install') {
       this.staticSiteMode = true
       return true
     }
@@ -150,7 +133,7 @@ module.exports = class extends Generator {
   }
 
   setSpaModeIfSelected () {
-    if (this.options['standard-spa-install']) {
+    if (this.standardInstall === 'standard-spa-install') {
       this.spaMode = true
       return true
     }
@@ -214,7 +197,7 @@ module.exports = class extends Generator {
       ]
     )
       .then((response) => {
-        // a typed port arrives as a string, but roosevelt's config holds it as a number
+        // a typed port is a string
         if (response.httpsPortNumber === 'Custom') this.httpsPort = Number(response.customHttpsPort)
         else this.httpsPort = helper.randomPort()
         this.secretsPath = response.secretsPath
@@ -241,7 +224,7 @@ module.exports = class extends Generator {
         {
           type: 'select',
           name: 'jsBundler',
-          // a single page app has to bundle, since its templates and controllers are only reachable through the bundle
+          // single page apps need a bundler
           choices: () => this.spaMode ? Object.keys(defaults.jsBundlers) : [...Object.keys(defaults.jsBundlers), 'none'],
           message: 'Which JS bundler would you like to use?',
           default: defaults.defaultJSBundler
@@ -304,6 +287,7 @@ module.exports = class extends Generator {
 
     if (!num) num = 1
     this.viewEngineList = this.viewEngineList || []
+    this.viewEngineDependencies = this.viewEngineDependencies || {}
 
     return this.prompt(
       [
@@ -311,13 +295,15 @@ module.exports = class extends Generator {
           type: 'input',
           name: `templatingEngineName${num}`,
           message: 'What templating engine do you want to use? (Supply npm module name.)',
-          default: defaults.templatingEngineName
+          default: defaults.templatingEngineName,
+          filter: (name) => name.trim()
         },
         {
+          when: (answers) => answers['templatingEngineName' + num] !== 'teddy', // teddy only loads .html files
           type: 'input',
           name: `templatingExtension${num}`,
           message: (answers) => `What file extension do you want ${answers['templatingEngineName' + num]} to use?`,
-          default: defaults.templatingExtension
+          default: (answers) => answers['templatingEngineName' + num]
         },
         {
           type: 'confirm',
@@ -328,7 +314,14 @@ module.exports = class extends Generator {
       ]
     )
       .then((answers) => {
-        this.viewEngineList.push(`${answers['templatingExtension' + num]}: ${answers['templatingEngineName' + num]}`)
+        const engine = answers['templatingEngineName' + num]
+        if (engine === 'teddy') {
+          // teddy goes first, because roosevelt renders the generated pages with the first engine on the list
+          this.viewEngineList.unshift(...defaults.viewEngine)
+        } else {
+          this.viewEngineList.push(`${answers['templatingExtension' + num]}: ${engine}`)
+          this.viewEngineDependencies[engine] = 'latest' // this can be any npm module, so its version is not known
+        }
         if (answers['additionalTemplatingEngines' + num]) {
           num++
           return this.customizeAppChooseViewEngine(num)
@@ -337,13 +330,9 @@ module.exports = class extends Generator {
   }
 
   async makeApp () {
-    const standardInstall = this.options['standard-install'] || this.options['standard-mpa-install'] || this.options['standard-static-install'] || this.options['standard-spa-install']
-    let destination
-    if (standardInstall === 'true') destination = this.packageName
-    else if (standardInstall || this.createDir) destination = standardInstall || this.dirname
-    this.destinationRoot(destination)
+    this.destinationRoot(this.dirname) // with no dirname, the app goes in the current folder
 
-    // a copy, because the assigns below add to it and defaults is shared by every run in the process
+    // copied, because every run in the process shares defaults
     this.dependencies = { ...defaults.dependencies }
 
     this.httpsPort = this.httpsPort || defaults.httpsPort
@@ -366,6 +355,15 @@ module.exports = class extends Generator {
     this.viewsPath = this.viewsPath || defaults.viewsPath
     this.controllersPath = this.controllersPath || defaults.controllersPath
 
+    // the app's code requires its models by their folder's name, e.g. `models/homepage`
+    const modelsFolder = path.basename(this.modelsPath)
+
+    // values for the app's code, escaped to go between single quotes
+    const codeData = {
+      appName: escapeQuotes(this.appName),
+      modelsFolder: escapeQuotes(modelsFolder)
+    }
+
     this.symlinks = [
       {
         source: '${staticsRoot}/images', // eslint-disable-line
@@ -382,61 +380,34 @@ module.exports = class extends Generator {
       )
     }
 
-    this.cssCompiler = this.cssCompiler || 'default'
-    if (this.cssCompiler !== 'none') {
-      if (this.cssCompiler === 'default') {
-        this.dependencies = Object.assign(this.dependencies, defaults[defaults.defaultCSSCompiler].dependencies)
-        this.cssCompilerOptions = defaults[defaults.defaultCSSCompiler].config
-        this.cssExt = defaults[defaults.defaultCSSCompiler].scripts.cssExt
-        this.stylelintConfigModule = defaults[defaults.defaultCSSCompiler].scripts.stylelintConfigModule
-        this.stylelintConfigName = defaults[defaults.defaultCSSCompiler].scripts.stylelintConfigName
-        this.stylelintPostCssModule = defaults[defaults.defaultCSSCompiler].scripts.stylelintPostCssModule
-        this.stylelintSyntax = defaults[defaults.defaultCSSCompiler].scripts.stylelintSyntax
-      } else if (this.cssCompiler === 'Sass') {
-        this.dependencies = Object.assign(this.dependencies, defaults.Sass.dependencies)
-        this.cssCompilerOptions = defaults.Sass.config
-        this.cssExt = defaults.Sass.scripts.cssExt
-        this.stylelintConfigModule = defaults.Sass.scripts.stylelintConfigModule
-        this.stylelintConfigName = defaults.Sass.scripts.stylelintConfigName
-        this.stylelintPostCssModule = defaults.Sass.scripts.stylelintPostCssModule
-      } else if (this.cssCompiler === 'Less') {
-        this.dependencies = Object.assign(this.dependencies, defaults.Less.dependencies)
-        this.cssCompilerOptions = defaults.Less.config
-        this.cssExt = defaults.Less.scripts.cssExt
-        this.stylelintConfigModule = defaults.Less.scripts.stylelintConfigModule
-        this.stylelintConfigName = defaults.Less.scripts.stylelintConfigName
-        this.stylelintPostCssModule = defaults.Less.scripts.stylelintPostCssModule
-        this.stylelintSyntax = defaults.Less.scripts.stylelintSyntax
-      } else if (this.cssCompiler === 'Stylus') {
-        this.dependencies = Object.assign(this.dependencies, defaults.Stylus.dependencies)
-        this.cssCompilerOptions = defaults.Stylus.config
-        this.cssExt = defaults.Stylus.scripts.cssExt
-        this.stylelintConfigModule = defaults.Stylus.scripts.stylelintConfigModule
-        this.stylelintConfigName = defaults.Stylus.scripts.stylelintConfigName
-        this.stylelintPostCssModule = defaults.Stylus.scripts.stylelintPostCssModule
-      }
-    } else {
+    // defaults.json has an entry for each css preprocessor, and one for none
+    this.cssCompiler = this.cssCompiler || defaults.defaultCSSCompiler
+    const css = defaults[this.cssCompiler]
+    this.dependencies = Object.assign(this.dependencies, css.dependencies)
+    this.cssCompilerOptions = css.config
+    this.cssExt = css.scripts.cssExt
+    if (this.cssCompiler === 'none') {
       this.symlinks.push(
         {
           source: '${staticsRoot}/css', // eslint-disable-line
           dest: '${publicFolder}/css' // eslint-disable-line
         }
       )
-      this.cssCompilerOptions = {
-        enable: false,
-        module: 'none',
-        options: {}
+
+      // plain css can only import files that are served
+      if (this.spaMode) {
+        this.symlinks.push(
+          {
+            source: 'node_modules/semantic-forms/dist/semantic-forms.css',
+            dest: '${publicFolder}/lib/semantic-forms.css' // eslint-disable-line
+          }
+        )
       }
-      this.cssExt = 'css'
-      this.stylelintConfigModule = defaults.Less.scripts.stylelintConfigModule
-      this.stylelintConfigName = defaults.Less.scripts.stylelintConfigName
     }
 
     this.jsBundler = this.jsBundler || defaults.defaultJSBundler
 
-    // a single page app is its frontend bundle: its templates, controllers and models are compiled into it, and its entry point is written against single-page-express
-    //
-    // the bundler prompt does not offer "none" to one, so this only catches a single page app configured some other way; without it the app would be handed the plain no-bundler entry point instead and come out with no single page frontend at all, which looks like a generator that quietly ignored half of what it was asked for
+    // single page apps need a bundler
     if (this.spaMode && this.jsBundler === 'none') this.jsBundler = defaults.defaultJSBundler
 
     this.bundlerRequires = []
@@ -448,6 +419,7 @@ module.exports = class extends Generator {
         this.clientControllers = defaults.clientControllers
         this.clientViews = defaults.clientViews
         this.clientModels = defaults.clientModels
+        if (modelsFolder !== 'models') this.clientModels = { ...this.clientModels, output: `js/${modelsFolder}` } // the frontend requires models by the same names as the server
       }
     } else {
       this.jsBundlerEnabled = false
@@ -457,17 +429,15 @@ module.exports = class extends Generator {
           source: '${staticsRoot}/js', // eslint-disable-line
           dest: '${publicFolder}/js' // eslint-disable-line
         },
-        // with no bundler there is nothing to pull a module out of node_modules and into the app's front end code, so the standalone build of this one is served as a script tag of its own
-        //
-        // it cannot be served from /js, because that is the statics folder itself and a build artifact does not belong in there
+        // without a bundler, main.js cannot require this module, so its standalone build is served as a separate script. it goes in /lib because /js is a symlink to the app's source code
         {
           source: 'node_modules/check-if-css-is-disabled/dist/check-if-css-is-disabled.js',
-          dest: '${publicFolder}/js/lib/check-if-css-is-disabled.js' // eslint-disable-line
+          dest: '${publicFolder}/lib/check-if-css-is-disabled.js' // eslint-disable-line
         }
       )
     }
 
-    // html-validate is only reached by a development build: the production branch that would load it is eliminated before the bundler resolves it, so a production install does not need it present
+    // html-validate is only used in development mode, so it is a dev dependency
     this.spaDevDependencies = ''
 
     if (this.spaMode) {
@@ -475,15 +445,12 @@ module.exports = class extends Generator {
       this.dependencies = Object.assign(this.dependencies, defaults['single-page-express'])
       this.spaDevDependencies = Object.entries(defaults.spaDevDependencies).map(([name, version]) => `"${name}": "${version}",`).join('\n    ')
 
-      // webpack, rspack and esbuild all resolve process.env.NODE_ENV on their own, which is what keeps the html validator out of a production bundle; rollup does neither that nor the json imports the validator's own dependencies use, so it needs a plugin for each
+      // rollup needs plugins to replace process.env.NODE_ENV and to load json files
       if (this.jsBundler === 'rollup') this.dependencies = Object.assign(this.dependencies, defaults.spaRollupPlugins)
     }
     this.viewEngine = this.templatingEngine !== false ? this.viewEngineList || defaults.viewEngine : 'none'
-    if (this.viewEngine !== 'none') {
-      this.viewEngine.forEach((engine) => {
-        if (engine.includes('teddy')) this.usesTeddy = true
-      })
-    }
+    this.usesTeddy = this.viewEngine.includes(defaults.viewEngine[0])
+    this.dependencies = Object.assign(this.dependencies, this.viewEngineDependencies)
     if (this.usesTeddy) this.dependencies = Object.assign(this.dependencies, defaults.teddy)
 
     const appVariant = this.spaMode ? '.spa' : ''
@@ -497,11 +464,17 @@ module.exports = class extends Generator {
         appName: this.packageName,
         dependencies: this.dependencies,
         spaDevDependencies: this.spaDevDependencies,
-        stylelintPostCssModule: this.stylelintPostCssModule,
-        stylelintConfigModule: this.stylelintConfigModule,
+        stylelintVersion: css.scripts.stylelintVersion,
+        stylelintConfigModule: css.scripts.stylelintConfigModule,
         cssExt: this.cssExt
       }
     )
+
+    // sort the dependencies and tidy the formatting before the file is written to disk
+    const pkg = this.fs.readJSON(this.destinationPath('package.json'))
+    pkg.dependencies = sortObjectKeys(pkg.dependencies)
+    pkg.devDependencies = sortObjectKeys(pkg.devDependencies)
+    this.fs.writeJSON(this.destinationPath('package.json'), pkg)
 
     const refs = []
     const toPlaceholder = code => {
@@ -512,7 +485,7 @@ module.exports = class extends Generator {
       if (typeof node === 'string') return node.includes('${') ? toPlaceholder(refExpression(node)) : node
       if (Array.isArray(node)) return node.map(convertRefs)
       if (node !== null && typeof node === 'object') {
-        // a bundler plugin is a call rather than a value, so it arrives already written out as code
+        // bundler plugins and the helmet params are already written as code
         if (typeof node.emitAsCode === 'string') return toPlaceholder(node.emitAsCode)
         const converted = {}
         for (const key of Object.keys(node)) converted[key] = convertRefs(node[key])
@@ -527,21 +500,17 @@ module.exports = class extends Generator {
     if (!this.staticSiteMode) {
       rooseveltConfig.http = this.httpParams
       rooseveltConfig.https = this.httpsParams
-      rooseveltConfig.secretsPath = this.secretsPath
+      for (const folder of ['secretsPath', 'modelsPath', 'viewsPath', 'controllersPath']) {
+        if (this[folder] !== defaults[folder]) rooseveltConfig[folder] = this[folder] // roosevelt's defaults are left out
+      }
       rooseveltConfig.favicon = 'images/favicon.ico'
-      rooseveltConfig.modelsPath = this.modelsPath
-      rooseveltConfig.viewsPath = this.viewsPath
-      rooseveltConfig.controllersPath = this.controllersPath
     }
     rooseveltConfig.viewEngine = this.viewEngine
+    if (!this.staticSiteMode) rooseveltConfig.helmet = { emitAsCode: helmetParams } // a static site's headers are set by whatever serves it
     rooseveltConfig.css = {
-      sourcePath: 'css',
-      compiler: this.cssCompilerOptions,
-      output: 'css',
-      versionFile: null
+      compiler: this.cssCompilerOptions
     }
     rooseveltConfig.js = {
-      sourcePath: 'js',
       bundler: {
         enable: this.jsBundlerEnabled,
         module: this.jsBundler === 'none' ? defaults.defaultJSBundler : this.jsBundler
@@ -562,7 +531,7 @@ module.exports = class extends Generator {
       this.templatePath('roosevelt.config.js.ejs'),
       this.destinationPath('roosevelt.config.js'),
       {
-        usesRefs: refs.length > 0,
+        usesRefs: serializedConfig.includes('ref(params =>'),
         bundlerRequires: this.bundlerRequires,
         rooseveltConfig: serializedConfig
       }
@@ -572,14 +541,13 @@ module.exports = class extends Generator {
       this.templatePath('.stylelintrc.json.ejs'),
       this.destinationPath('.stylelintrc.json'),
       {
-        stylelintSyntax: this.stylelintSyntax,
-        stylelintConfigName: this.stylelintConfigName
+        cssExt: this.cssExt,
+        stylelintConfigName: css.scripts.stylelintConfigName
       }
     )
+    this.fs.writeJSON(this.destinationPath('.stylelintrc.json'), this.fs.readJSON(this.destinationPath('.stylelintrc.json')))
 
-    // both kinds of app are started the same way, by running one file with node
-    //
-    // a static site's copy also builds the site, since roosevelt serves what it builds, and is named for the development server it runs
+    // the file that starts the app. a static site's also builds the site
     this.fs.copyTpl(
       this.templatePath(this.staticSiteMode ? 'test-server.js' : 'app.js'),
       this.destinationPath(this.staticSiteMode ? 'test-server.js' : 'app.js')
@@ -598,15 +566,12 @@ module.exports = class extends Generator {
       this.destinationPath('README.md'),
       {
         appName: this.appName,
-        usesTeddy: !!this.usesTeddy
+        staticSiteMode: !!this.staticSiteMode,
+        usesTeddy: this.usesTeddy
       }
     )
 
-    // teddy templates are .html files, so without the teddy extension vs code highlights them as plain html and gets teddy's tags and {variables} wrong
-    //
-    // this only makes vs code suggest the extension to whoever opens the app, and every other editor ignores it. it is a recommendation rather than settings, so it never overrides anyone's own editor preferences
-    //
-    // written directly rather than from a template file, because npm is unreliable about publishing dot-paths, which is also why .gitignore ships as _.gitignore.ejs
+    // recommend the teddy extension to vs code users
     if (this.usesTeddy) {
       this.fs.writeJSON(this.destinationPath('.vscode/extensions.json'), {
         recommendations: ['RooseveltFrameworkTeam.vscode-teddy']
@@ -619,26 +584,26 @@ module.exports = class extends Generator {
         this.fs.copyTpl(
           this.templatePath('mvc/models/teddy/global.js'),
           this.destinationPath(this.modelsPath + '/global.js'),
-          {
-            appName: this.appName
-          }
+          codeData
         )
         this.fs.copyTpl(
           this.templatePath('mvc/models/teddy/server.js.ejs'),
           this.destinationPath(this.modelsPath + '/server.js'),
           {
-            // only a single page app generates frontend models, so only there is there anything for a blocklist comment to keep one away from
-            spaMode: !!this.spaMode
+            ...codeData,
+            spaMode: !!this.spaMode // single page apps get a comment that keeps this model out of the frontend
           }
         )
         this.fs.copyTpl(
           this.templatePath('mvc/models/teddy/homepage.js'),
-          this.destinationPath(this.modelsPath + '/homepage.js')
+          this.destinationPath(this.modelsPath + '/homepage.js'),
+          codeData
         )
         if (this.spaMode) {
           this.fs.copyTpl(
             this.templatePath('mvc/models/teddy/getRandomNumber.js'),
-            this.destinationPath(this.modelsPath + '/getRandomNumber.js')
+            this.destinationPath(this.modelsPath + '/getRandomNumber.js'),
+            codeData
           )
         }
       }
@@ -699,28 +664,34 @@ module.exports = class extends Generator {
       if (this.usesTeddy) {
         this.fs.copyTpl(
           this.templatePath('mvc/controllers/teddy/404.js'),
-          this.destinationPath(`${this.controllersPath}${serverFolder}/404.js`)
+          this.destinationPath(`${this.controllersPath}${serverFolder}/404.js`),
+          codeData
         )
-        this.fs.copy(
+        this.fs.copyTpl(
           this.templatePath('mvc/controllers/teddy/homepage.js'),
-          this.destinationPath(this.controllersPath + '/homepage.js')
+          this.destinationPath(this.controllersPath + '/homepage.js'),
+          codeData
         )
         if (this.spaMode) {
-          this.fs.copy(
+          this.fs.copyTpl(
             this.templatePath('mvc/controllers/teddy/api.js'),
-            this.destinationPath(this.controllersPath + '/server/api.js')
+            this.destinationPath(this.controllersPath + '/server/api.js'),
+            codeData
           )
-          this.fs.copy(
+          this.fs.copyTpl(
             this.templatePath('mvc/controllers/teddy/pageWithDataRetrieval.js'),
-            this.destinationPath(this.controllersPath + '/pageWithDataRetrieval.js')
+            this.destinationPath(this.controllersPath + '/pageWithDataRetrieval.js'),
+            codeData
           )
-          this.fs.copy(
+          this.fs.copyTpl(
             this.templatePath('mvc/controllers/teddy/pageWithForm.js'),
-            this.destinationPath(this.controllersPath + '/pageWithForm.js')
+            this.destinationPath(this.controllersPath + '/pageWithForm.js'),
+            codeData
           )
-          this.fs.copy(
+          this.fs.copyTpl(
             this.templatePath('mvc/controllers/teddy/secondPage.js'),
-            this.destinationPath(this.controllersPath + '/secondPage.js')
+            this.destinationPath(this.controllersPath + '/secondPage.js'),
+            codeData
           )
         }
       } else {
@@ -805,7 +776,7 @@ module.exports = class extends Generator {
       this.destinationPath('statics/js/main.js')
     )
     if (this.spaMode) {
-      // roosevelt generates a front end model per model, and each hands off to this one file, which is the app's to edit
+      // every frontend model that roosevelt generates calls this file
       this.fs.copy(
         this.templatePath('statics/js/models/_defaultModel.js'),
         this.destinationPath('statics/js/models/_defaultModel.js')
@@ -815,9 +786,7 @@ module.exports = class extends Generator {
       this.fs.copyTpl(
         this.templatePath('statics/pages/models/global.js'),
         this.destinationPath('statics/pages/models/global.js'),
-        {
-          appName: this.appName
-        }
+        codeData
       )
       this.fs.copyTpl(
         this.templatePath('statics/pages/layouts/main.html'),
@@ -838,40 +807,27 @@ module.exports = class extends Generator {
   }
 
   end () {
-    // beautify the json files
-    function sortObjectKeys (obj) {
-      const sortedKeys = Object.keys(obj).sort()
-      const sortedObj = {}
-      sortedKeys.forEach(key => {
-        sortedObj[key] = obj[key]
-      })
-      return sortedObj
-    }
-    const pkg = JSON.parse(fs.readFileSync(this.destinationPath('package.json'), 'utf8'))
-    pkg.dependencies = sortObjectKeys(pkg.dependencies)
-    pkg.devDependencies = sortObjectKeys(pkg.devDependencies)
-    fs.writeFileSync(this.destinationPath('package.json'), JSON.stringify(pkg, null, 2) + '\n')
-    fs.writeFileSync(this.destinationPath('.stylelintrc.json'), JSON.stringify(JSON.parse(fs.readFileSync(this.destinationPath('.stylelintrc.json'), 'utf8')), null, 2) + '\n')
+    if (this.options['skip-closing-message']) return
 
-    // print closing message
-    ;(async () => {
-      if (!this.options['skip-closing-message']) {
-        this.log(`\nYour app ${this.appName} has been generated.\n`)
-        this.log('To run the app:')
-        this.log('- Change to your app directory:  `cd ' + (this.dirname || this.appName) + '`')
-        this.log('- Install dependencies:          `npm i`')
-        this.log('- To run in development mode:    `npm run d`')
-        this.log('- To run in production mode:     `npm run p` or `npm start`')
-        if (this.staticSiteMode) {
-          this.log('- To do a development build:     `npm run build-dev`')
-          this.log('- To do a production build:      `npm run build`')
-        }
-      }
-    })()
+    const folder = path.relative(this.contextRoot, this.destinationRoot()) // empty if the app went in the current folder
+    this.log(`\nYour app ${this.appName} has been generated.\n`)
+    this.log('To run the app:')
+    if (folder) this.log('- Change to your app directory:  `cd ' + (/^[\w./\\:-]+$/.test(folder) ? folder : `"${folder}"`) + '`')
+    this.log('- Install dependencies:          `npm i`')
+    this.log('- To run in development mode:    `npm run d`')
+    this.log('- To run in production mode:     `npm run p` or `npm start`')
+    if (this.staticSiteMode) {
+      this.log('- To do a development build:     `npm run build-dev`')
+      this.log('- To do a production build:      `npm run build`')
+    }
   }
 }
 
-// the config is written as javascript rather than json so that it reads like the rest of the app's code and passes standard, the linter the generated app is scaffolded with
+function sortObjectKeys (obj) {
+  return Object.fromEntries(Object.keys(obj).sort().map(key => [key, obj[key]]))
+}
+
+// writes a value as javascript that passes standard
 function jsLiteral (node, indent = '') {
   if (node === null) return 'null'
   if (Array.isArray(node)) {
@@ -889,50 +845,60 @@ function jsLiteral (node, indent = '') {
   return String(node)
 }
 
-// standard quotes a key only when it has to, which is when the key would not be a valid identifier on its own
+// standard only allows quotes around keys that need them
 function objectKey (key) {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key) ? key : quote(key)
 }
 
-// standard wants single quotes, except around a string holding an apostrophe, which it would rather not see escaped
+// standard wants single quotes, but allows double quotes around a string that has an apostrophe in it
 function quote (value) {
-  const escaped = JSON.stringify(value).slice(1, -1) // json escaping covers backslashes, newlines, and control characters alike
-  if (value.includes("'") && !value.includes('"')) return '"' + escaped + '"'
-  return "'" + escaped.replace(/\\"/g, '"').replace(/'/g, "\\'") + "'"
+  if (value.includes("'") && !value.includes('"')) return '"' + JSON.stringify(value).slice(1, -1) + '"'
+  return "'" + escapeQuotes(value) + "'"
+}
+
+// escapes text to go between single quotes
+function escapeQuotes (value) {
+  return JSON.stringify(value).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'") // json escaping covers backslashes, newlines, and control characters
 }
 
 function refExpression (value) {
-  return 'rooseveltConfig.ref(params => `' + value.replace(/\$\{/g, '${params.') + '`)'
+  return `ref(params => ${paramExpression(value)})`
 }
 
-// the same placeholder written as a plain expression, for use inside a ref that has already been handed the params
+// writes a value that has placeholders in it as an expression for a ref
 function paramExpression (value) {
   if (!value.includes('${')) return quote(value)
   const withParams = value.replace(/\$\{/g, '${params.')
   const whole = withParams.match(/^\$\{([^}]+)\}$/)
-  return whole ? whole[1] : '`' + withParams + '`' // a placeholder on its own is just the param, with no string to build around it
+  return whole ? whole[1] : '`' + withParams + '`' // a placeholder on its own does not need a template string
 }
 
-// the directories a bare require in the app's own front end code should be searched for
-//
-// the built templates and controllers land in the build folder, which is why it is on the list at all
+// the changes roosevelt makes to helmet's default policy
+const helmetParams = `{
+    contentSecurityPolicy: {
+      directives: {
+        'script-src': ["'self'", "'unsafe-inline'"], // which scripts can run: the app's own files and inline ones
+        'form-action': null // where forms can lead: any site
+      }
+    }
+  }`
+
+// the folders that the app's frontend code can require modules from
 function moduleSearchPaths (spaMode) {
   const paths = [
     '${js.sourcePath}', // eslint-disable-line
     '${buildFolder}/js', // eslint-disable-line
     '${appDir}' // eslint-disable-line
   ]
-  if (spaMode) paths.push('mvc/controllers')
+  if (spaMode) paths.push('${controllersPath}') // eslint-disable-line
   return paths
 }
 
-// each bundler roosevelt supports takes its own shape of config, so the default bundle is written per bundler
-//
-// anything the bundler needs required at the top of the config file is pushed onto requires
+// returns the default bundle config for a bundler, and adds the lines it needs at the top of the config file to `requires`
 function bundleConfigFor (bundler, spaMode, requires) {
   const searchPaths = moduleSearchPaths(spaMode)
 
-  // webpack and rspack take the same config as each other
+  // webpack and rspack take the same config
   if (bundler === 'webpack' || bundler === 'rspack') {
     return {
       entry: '${js.sourcePath}/main.js', // eslint-disable-line
@@ -945,7 +911,7 @@ function bundleConfigFor (bundler, spaMode, requires) {
           fs: false,
           path: false
         },
-        // these two resolve node_modules themselves, but it has to be named explicitly once anything else is on the list
+        // node_modules has to be listed, because this replaces the default
         modules: [...searchPaths.slice(0, 3), 'node_modules', ...searchPaths.slice(3)]
       }
     }
@@ -956,29 +922,24 @@ function bundleConfigFor (bundler, spaMode, requires) {
       entryPoints: ['${js.sourcePath}/main.js'], // eslint-disable-line
       bundle: true,
       outfile: '${publicFolder}/js/main.js', // eslint-disable-line
-      nodePaths: searchPaths // esbuild's equivalent of NODE_PATH; it finds node_modules on its own
+      nodePaths: searchPaths // esbuild's equivalent of NODE_PATH
     }
 
-    // a single page app hands single-page-express an html validator outside of production, and this is what decides which of those two a build is
-    //
-    // esbuild does work this out on its own, but from whether the build is minified rather than from the mode, so a production build with minifying turned off would quietly bundle a megabyte of validator; saying it outright ties it to the mode instead
-    if (spaMode) config.define = { emitAsCode: "rooseveltConfig.ref(params => ({ 'process.env.NODE_ENV': JSON.stringify(params.mode === 'development' ? 'development' : 'production') }))" }
+    // keeps the html validator out of production builds
+    if (spaMode) config.define = { emitAsCode: "ref(params => ({ 'process.env.NODE_ENV': JSON.stringify(params.mode === 'development' ? 'development' : 'production') }))" }
 
     return config
   }
 
   if (bundler === 'rollup') {
-    // rollup reads es modules only and resolves nothing but relative paths on its own, so the app's front end code needs these two plugins to be bundled at all; they are calls rather than values, which is why they are written as code
+    // rollup needs plugins to load commonjs modules and to find modules in node_modules
     requires.push("const commonjs = require('@rollup/plugin-commonjs')")
     requires.push("const { nodeResolve } = require('@rollup/plugin-node-resolve')")
-    // the whole array is one ref rather than a ref per path, because a plugin is built the moment it is called and a ref handed to it would still be a ref when it read its options, having been sealed inside the plugin where roosevelt cannot reach it
+
+    // plugins read their options as soon as they are called, so these paths cannot be refs of their own
     const modulePaths = searchPaths.map(paramExpression).join(', ')
 
-    // a single page app hands single-page-express an html validator outside of production, and the other bundlers work out which of those two a build is on their own
-    //
-    // rollup does not, so `replace` tells it, which is what lets it drop the validator from a production bundle rather than shipping a megabyte of it; `json` is there because the validator's own dependencies import json files, which rollup cannot read without it
-    //
-    // replace runs first, since the branch it resolves is what the rest of the pipeline then never has to follow
+    // replace keeps the html validator out of production builds, and json loads the json files that the validator imports
     let spaPlugins = ''
     if (spaMode) {
       requires.push("const replace = require('@rollup/plugin-replace')")
@@ -988,11 +949,11 @@ function bundleConfigFor (bundler, spaMode, requires) {
 
     return {
       input: '${js.sourcePath}/main.js', // eslint-disable-line
-      plugins: { emitAsCode: `rooseveltConfig.ref(params => [${spaPlugins}nodeResolve({ browser: true, modulePaths: [${modulePaths}] }), commonjs()${spaMode ? ', json()' : ''}])` },
+      plugins: { emitAsCode: `ref(params => [${spaPlugins}nodeResolve({ browser: true, modulePaths: [${modulePaths}] }), commonjs()${spaMode ? ', json()' : ''}])` },
       output: {
         file: '${publicFolder}/js/main.js', // eslint-disable-line
         format: 'iife',
-        name: 'app' // rollup warns about an iife bundle with no name, and the app does not export anything anyway
+        name: 'app' // rollup warns about iife bundles with no name
       }
     }
   }

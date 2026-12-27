@@ -1,7 +1,9 @@
 const fs = require('fs')
 const path = require('path')
 const { test, expect } = require('@playwright/test')
-const { spawn } = require('child_process')
+const { execFile, spawn } = require('child_process')
+const { promisify } = require('util')
+const { YeomanTest } = require('yeoman-test')
 let server
 let port
 
@@ -103,4 +105,55 @@ test('should render the robots.txt page correctly', async ({ page }) => {
   await page.goto(`https://localhost:${port}/robots.txt`)
   const content = await page.content()
   expect(content).toContain('Disallow: /harming/humans')
+})
+
+test('should have the inline script that the installed version of check-if-CSS-is-disabled asks for', () => {
+  const docs = fs.readFileSync('test/sample-app/node_modules/check-if-css-is-disabled/USAGE.md', 'utf8')
+  const script = docs.match(/<script>.*linkTagError.*<\/script>/)[0]
+  expect(fs.readFileSync('test/sample-app/mvc/views/layouts/main.html', 'utf8')).toContain(script)
+})
+
+// the app above uses sass
+test('should generate apps that install and pass their own tests with every other CSS preprocessor', async () => {
+  const apps = []
+  for (const cssCompiler of ['Less', 'Stylus', 'none']) {
+    const runner = await new YeomanTest()
+      .create(path.resolve(__dirname, '../../generators/app'))
+      .withAnswers({ configMode: 'Custom app', customAppVariant: 'MPA — multi-page app (recommended for most apps)', cssCompiler, createDir: false })
+      .run()
+    apps.push({ cssCompiler, runner })
+    runner.restore() // goes back to the folder the tests are run from
+  }
+
+  const results = await Promise.all(apps.map(async ({ cssCompiler, runner }) => {
+    try {
+      await promisify(execFile)('npm', ['install'], { cwd: runner.cwd })
+      await promisify(execFile)('npm', ['test'], { cwd: runner.cwd })
+      return { cssCompiler, problem: null }
+    } catch (error) {
+      return { cssCompiler, problem: error.stdout + error.stderr }
+    } finally {
+      fs.rmSync(runner.cwd, { recursive: true, force: true })
+    }
+  }))
+  expect(results).toEqual(apps.map(({ cssCompiler }) => ({ cssCompiler, problem: null })))
+})
+
+test('should not apply the JS to a page whose CSS fails to load', async ({ page }) => {
+  await page.route('**/css/styles.css', route => route.abort())
+  await page.goto(`https://localhost:${port}/`)
+  expect(await page.getAttribute('body', 'class')).toBe('no-js')
+})
+
+test('should not take a link tag that is not a stylesheet for broken CSS', async ({ page }) => {
+  await page.goto(`https://localhost:${port}/`)
+  expect(await page.getAttribute('body', 'class')).toBe('js')
+  const linkTagError = await page.evaluate(async () => {
+    const link = Object.assign(document.createElement('link'), { rel: 'preload', as: 'image', href: '/doesntexist.png' })
+    const failed = new Promise(resolve => link.addEventListener('error', resolve))
+    document.head.append(link)
+    await failed
+    return window.linkTagError // set by the inline script
+  })
+  expect(linkTagError).toBeUndefined()
 })

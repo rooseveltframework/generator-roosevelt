@@ -13,27 +13,27 @@ Thumbs.db
 ### Node ###
 node_modules/
 
-# logs, including the ones npm and yarn write when an install fails
+# logs
 *.log
 
-# test coverage, if you add a test runner that reports it
+# test coverage
 coverage
 *.lcov
 
-# standard lints with eslint under the hood, and eslint caches what it has already checked
+# eslint cache
 .eslintcache
 
-# environment variables, which is where secrets belong rather than in your code
+# environment variables
 .env
 .env.test
 
 ### Roosevelt ###
-# everything roosevelt builds, all of which is generated from your statics and can be rebuilt at any time
+# files that roosevelt builds
 .build
 public
 
-# your certificates, session secret, and anything else you would not want in a repo
+# certificates, session secret, and other secrets
 <%= secretsPath %>
 
-# the session store, which is written as your app runs
+# session store
 sessions.sqlite*

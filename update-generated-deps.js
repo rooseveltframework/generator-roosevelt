@@ -1,18 +1,12 @@
 #!/usr/bin/env node
-// updates the versions that generated apps pin their dependencies to
+// updates the versions that generated apps pin their dependencies to. pass --dry-run to see what would change
 //
-// every pin is written as ~major.minor.0 rather than as the exact latest patch, because the tilde already lets a generated app take patch releases on its own; writing the patch number in would mean a commit here every time any dependency published a patch, and would stop apps generated from an older commit resolving to those patches
-//
-// pass --dry-run to see what would change without writing anything
+// pins are written as ~major.minor.0. one with a later patch is kept until there is a newer minor version, and one that starts with ^ is left alone
 const fs = require('fs')
 const path = require('path')
 const { execFile } = require('child_process')
 
-// the files that decide what a generated app depends on
-//
-// defaults.json holds most of them, including the ones written as escaped strings for the stylelint config
-//
-// package.json.ejs holds the ones every generated app gets regardless of what was chosen
+// the files that have pins in them
 const files = [
   path.join(__dirname, 'generators/app/templates/defaults.json'),
   path.join(__dirname, 'generators/app/templates/package.json.ejs')
@@ -23,7 +17,7 @@ const pin = /(\\?")((?:@[^"\\:]+\/)?[^"\\:]+)\\?"\s*:\s*\\?"~(\d+)\.(\d+)\.(\d+)
 
 const dryRun = process.argv.includes('--dry-run')
 
-// asks npm what the newest published version is
+// asks npm for the latest version of a package
 function latestVersion (name) {
   return new Promise(resolve => {
     execFile('npm', ['view', name, 'version'], { encoding: 'utf8' }, (err, stdout) => {
@@ -35,7 +29,7 @@ function latestVersion (name) {
 }
 
 ;(async () => {
-  // gather every package named across the files first, so each one is only asked about once
+  // gather the package names first, so that npm is only asked about each one once
   const contents = new Map()
   const names = new Set()
   for (const file of files) {
@@ -61,10 +55,9 @@ function latestVersion (name) {
         return match
       }
 
-      // the patch is deliberately dropped rather than carried over
       const [newMajor, newMinor] = version.split('.')
       const was = `~${major}.${minor}.${patch}`
-      const now = `~${newMajor}.${newMinor}.0`
+      const now = newMajor === major && newMinor === minor ? was : `~${newMajor}.${newMinor}.0`
       if (was === now) unchanged.push(`${name} ${was}`)
       else changed.push({ name, was, now, latest: version, file: path.basename(file) })
 
