@@ -3,6 +3,7 @@ const { describe, it, before, after } = require('node:test')
 process.env.SILENT_MODE = 'true'
 const yeomanTest = require('yeoman-test')
 const helpers = new yeomanTest.YeomanTest()
+const fs = require('fs')
 const path = require('path')
 const assert = require('assert')
 const defaults = require('../../generators/app/templates/defaults.json')
@@ -89,4 +90,68 @@ describe('generator options', async function () {
       runner.assertFileContent('README.md', /RooseveltFrameworkTeam\.vscode-teddy/)
     })
   })
+
+  // yo passes options that are already parsed, and mkroosevelt passes arguments
+  describe('the name given to a standard install', function () {
+    const defaultFolder = 'my-roosevelt-sample-app'
+    const runs = [
+      { args: ['-s', 'named-app'], folder: 'named-app' },
+      { args: ['--standard-install=named-app'], folder: 'named-app' },
+      { args: ['-s'], folder: defaultFolder }
+    ]
+    for (const install of ['standard-install', 'standard-mpa-install', 'standard-static-install', 'standard-spa-install']) {
+      runs.push(
+        { args: [`--${install}`, 'named-app'], folder: 'named-app' },
+        { args: [`--${install}`], folder: defaultFolder },
+        { options: { [install]: 'named-app' }, folder: 'named-app' },
+        { options: { [install]: true }, folder: defaultFolder }
+      )
+    }
+
+    for (const { args = [], options = {}, folder } of runs) {
+      it(`should make ${folder} from ${args.length ? `the arguments ${args.join(' ')}` : `the options ${JSON.stringify(options)}`}`, async function () {
+        const runner = await helpers.create(path.join(__dirname, '../../generators/app')).withArguments(args).withOptions(options).run()
+
+        assert.deepStrictEqual(runner.askedQuestions, [])
+        assert.deepStrictEqual(fs.readdirSync(runner.cwd), [folder])
+        assert.strictEqual(JSON.parse(fs.readFileSync(path.join(runner.cwd, folder, 'package.json'), 'utf8')).name, folder)
+        assert.deepStrictEqual(foldersToChangeTo(runner), [folder])
+      })
+    }
+  })
+
+  describe('the closing message', function () {
+    it('should quote a folder that has a space in its name', async function () {
+      const runner = await helpers.create(path.join(__dirname, '../../generators/app')).withOptions({ 'standard-install': 'My App' }).run()
+      assert.deepStrictEqual(foldersToChangeTo(runner), ['"My App"'])
+    })
+
+    it('should not say to change folders when the app was not given one', async function () {
+      const runner = await helpers.create(path.join(__dirname, '../../generators/app')).withAnswers({ createDir: false, configMode: 'MPA — multi-page app (recommended for most apps)' }).run()
+      assert.ok(fs.existsSync(path.join(runner.cwd, 'app.js')))
+      assert.deepStrictEqual(foldersToChangeTo(runner), [])
+    })
+
+    it('should be left out when it is skipped', async function () {
+      const runner = await helpers.create(path.join(__dirname, '../../generators/app')).withOptions({ 'standard-install': true, 'skip-closing-message': true }).run()
+      assert.deepStrictEqual(messages(runner), [])
+    })
+  })
+
+  it('should say what each option does in the help text', async function () {
+    const runner = await helpers.create(path.join(__dirname, '../../generators/app')).withOptions({ 'standard-install': true }).run()
+    const help = runner.generator.optionsHelp()
+    assert.match(help, /--standard-spa-install +# Skips all prompts/)
+    assert.doesNotMatch(help, /Description for/) // what yeoman shows for an option with no description
+  })
 })
+
+// what the generator printed
+function messages (runner) {
+  return runner.env.adapter.log.mock.calls.map(call => call.arguments[0])
+}
+
+// the folders in the closing message's `cd` commands
+function foldersToChangeTo (runner) {
+  return messages(runner).map(message => message.match(/`cd (.+)`/)?.[1]).filter(Boolean)
+}

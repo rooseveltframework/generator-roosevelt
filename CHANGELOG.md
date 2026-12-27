@@ -1,4 +1,29 @@
-This project's versioning tracks Roosevelt's versioning. When some version numbers are skipped, it's because the generator was not updated for that version of Roosevelt.
+This project's versioning tracks Roosevelt's major and minor versioning only. Patch versions of this generator do not match Roosevelt's versioning. Also some version numbers are skipped, which happens when the generator did not need to be updated for that version of Roosevelt.
+
+## 0.34.5
+
+- Added Roosevelt's default `helmet` settings to the generated `roosevelt.config.js`, with a comment on each `Content-Security-Policy` directive.
+- Changed refs in the generated `roosevelt.config.js` to `ref(params => ...)` instead of `rooseveltConfig.ref(params => ...)`.
+- Removed settings that only repeat Roosevelt's defaults from the generated `roosevelt.config.js`.
+- Removed the file extension prompt for Teddy, which only supports `.html`.
+- Fixed generated apps removing all CSS from the page when a `<link>` tag that is not a stylesheet fails to load.
+- Fixed apps that use Stylus failing to install.
+- Fixed new apps that use Less, Stylus, or plain CSS failing to lint.
+- Fixed single page apps failing to generate with no CSS preprocessor.
+- Fixed single page apps that use Less or Stylus not loading the CSS of `semantic-forms`.
+- Fixed apps with no JS bundler breaking when cloned to another machine, because of a symlink in `statics/js/lib`.
+- Fixed custom apps breaking when the models folder is not named `models`, and single page apps breaking when the controllers are not in `mvc/controllers`.
+- Fixed custom apps not installing the templating engines you choose, and failing to render pages when another engine is listed before Teddy.
+- Fixed the app name given with `-s` being ignored.
+- Fixed the closing message showing the wrong `cd` command for apps with no name, no new folder, or a space in their name.
+- Fixed app names with quotes, ampersands, or backslashes in them being shown wrong or breaking the app.
+- Fixed `package.json` and `.stylelintrc.json` being changed when you choose not to overwrite them.
+- Fixed the `standard` and `stylelint` scripts of generated apps not running in the Windows command prompt.
+- Fixed ports that web browsers refuse to open, such as 6000, being accepted and picked at random.
+- Fixed the form page of single page apps letting form fields replace the page's data, and logging submitted forms.
+- Fixed package names losing accented letters, and keeping `~` and leading dashes.
+- Fixed `yo roosevelt --help` not describing the options.
+- Updated dependencies.
 
 ## 0.34.1
 

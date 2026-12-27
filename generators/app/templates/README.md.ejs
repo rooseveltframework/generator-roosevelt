@@ -1,4 +1,4 @@
-# <%= appName %>
+# <%- appName %>
 
 ## Setup
 
@@ -18,10 +18,15 @@
     - Available shorthands:
       - `npm run dev`
       - `npm run d`
+<% if (staticSiteMode) { -%>
+  - Use `npm run build` to build the site in production mode without serving it.
+  - Use `npm run build-dev` to do the same in development mode.
+<% } else { -%>
   - Use `npm run production-proxy` to run the app in production mode, but with `localhostOnly` set to true and `hostPublic` set to false. This mode will make it so your app only listens to requests coming from localhost and does not serve anything in the public folder. This mode is useful when you want to host your app behind a reverse proxy from a web server like Apache or nginx and [is considered a best practice for Node.js deployments](https://expressjs.com/en/advanced/best-practice-performance.html#use-a-reverse-proxy).
     - Available shorthands:
       - `npm run prodproxy`
       - `npm run x`
+<% } -%>
   - See [docs](https://rooseveltframework.org/docs/latest/config-cli/#command-line-usage) for more information about configuring and running the app.
 <% if (usesTeddy) { -%>
 

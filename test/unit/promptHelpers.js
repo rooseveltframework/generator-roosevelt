@@ -5,16 +5,6 @@ const assert = require('assert')
 const helper = require('../../generators/app/promptingHelpers')
 
 describe('Prompt Helpers', function () {
-  describe('inputRequired()', function () {
-    it('should accept www.github.com', function () {
-      assert.strictEqual(helper.inputRequired('www.github.com'), true)
-    })
-
-    it('should fail with a space', function () {
-      assert.strictEqual(helper.inputRequired(' '), 'This is required')
-    })
-  })
-
   describe('validatePortNumber()', function () {
     it('should allow port number \'1234\'', function () {
       assert.strictEqual(helper.validatePortNumber('1234'), true)
@@ -33,6 +23,10 @@ describe('Prompt Helpers', function () {
       assert.strictEqual(helper.validatePortNumber(5000), 'Invalid port: 8888 and 5000 are not allowed')
     })
 
+    it('should not allow a port web browsers refuse to open', function () {
+      for (const port of ['6000', '6666', '10080', 6000]) assert.strictEqual(helper.validatePortNumber(port), `Invalid port: web browsers refuse to open port ${port}`)
+    })
+
     it('should not allow port \'0\'', function () {
       assert.strictEqual(helper.validatePortNumber('0'), 'Invalid port, input a port between 1 and 65535')
     })
@@ -42,6 +36,12 @@ describe('Prompt Helpers', function () {
     it('should return a number.', function () {
       assert.strictEqual(typeof helper.randomPort(), 'number')
     })
+
+    it('should draw again when it draws a port web browsers refuse to open', function (t) {
+      const drawn = [6000, 6666, 4321]
+      t.mock.method(Math, 'random', () => (drawn.shift() - 2000) / (32767 - 2000))
+      assert.strictEqual(helper.randomPort(), 4321)
+    })
   })
 
   describe('sanitizePackageName()', function () {
@@ -49,12 +49,18 @@ describe('Prompt Helpers', function () {
       assert.strictEqual(helper.sanitizePackageName('my_cool_app'), 'my_cool_app')
     })
 
-    it('should drop leading dots and underscores', function () {
+    it('should drop leading dots, underscores, and dashes', function () {
       assert.strictEqual(helper.sanitizePackageName('._app'), 'app')
+      assert.strictEqual(helper.sanitizePackageName('- app'), 'app')
     })
 
     it('should drop characters npm does not allow', function () {
       assert.strictEqual(helper.sanitizePackageName('Hello! World?'), 'hello-world')
+      assert.strictEqual(helper.sanitizePackageName('~app~'), 'app')
+    })
+
+    it('should keep a letter that has an accent, without the accent', function () {
+      assert.strictEqual(helper.sanitizePackageName('Café Niño'), 'cafe-nino')
     })
 
     it('should turn the default app name into the default folder name', function () {

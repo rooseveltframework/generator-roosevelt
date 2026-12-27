@@ -18,8 +18,12 @@
   "devDependencies": {
     <%- spaDevDependencies %>
     "standard": "~17.1.0",
+    <%# defaults.json sets this for preprocessors that need an older version of stylelint -%>
+    <% if (stylelintVersion) { -%>
+    "stylelint": "<%= stylelintVersion %>",
+    <% } else { -%>
     "stylelint": "~18.2.0",
-    <%- stylelintPostCssModule -%>
+    <% } -%>
     <%- stylelintConfigModule %>
   },
   "standard": {
@@ -49,8 +53,8 @@
       "production-proxy": "node app.js --production-proxy-mode",
     <% } %>
     "lint": "npm run standard && npm run stylelint",
-    "standard": "./node_modules/.bin/standard",
-    "stylelint": "./node_modules/.bin/stylelint \"statics/css/**/*.<%= cssExt %>\"",
+    "standard": "standard",
+    "stylelint": "stylelint \"statics/css/**/*.<%= cssExt %>\"",
     "start": "<% if (staticSiteMode) { %>node test-server.js --production-mode<% } else { %>node app.js --production-mode<% } %>",
     "test": "npm run lint"
   }

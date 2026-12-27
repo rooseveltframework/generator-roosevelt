@@ -5,11 +5,11 @@ node_modules
 coverage
 test-results
 
-# the apps the test suite and `npm run dev` generate
+# generated apps
 test/sample-app
 my-roosevelt-sample-app
 
-# logs, including the ones npm writes when an install fails
+# logs
 *.log
 
 # operating system junk
