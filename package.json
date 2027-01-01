@@ -43,7 +43,7 @@
     "@playwright/test": "1.66.1",
     "c8": "12.0.0",
     "express": "5.3.0",
-    "roosevelt": "0.34.11",
+    "roosevelt": "0.36.1",
     "standard": "17.1.2",
     "yeoman-environment": "8.12.0",
     "yeoman-test": "11.8.4"
